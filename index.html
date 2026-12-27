@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>📱 台灣彩券智能選號引擎 (尾0＋3/4/7倍數版)</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --card: #1e293b;
+    --border: #334155;
+    --text: #f8fafc;
+    --muted: #94a3b8;
+    --accent: #f59e0b;
+    --accent-hover: #d97706;
+    --ball-bg: linear-gradient(145deg, #fbbf24, #d97706);
+    --ball-z2: linear-gradient(145deg, #ef4444, #b91c1c);
+  }
+  * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif; }
+  body { background: var(--bg); color: var(--text); margin: 0; padding: 16px; line-height: 1.5; }
+  .container { max-width: 480px; margin: 0 auto; }
+  h1 { font-size: 1.25rem; text-align: center; margin: 4px 0 14px; color: var(--accent); letter-spacing: 1px; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 16px; margin-bottom: 14px; box-shadow: 0 4px 12px rgba(0,0,0,0.25); }
+  label { display: block; font-size: 0.85rem; color: var(--muted); margin-bottom: 6px; font-weight: 600; }
+  .tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
+  .tab-btn { background: #0f172a; border: 1px solid var(--border); color: var(--muted); padding: 10px 6px; border-radius: 10px; font-size: 0.95rem; font-weight: bold; cursor: pointer; transition: 0.2s; }
+  .tab-btn.active { background: var(--accent); color: #0f172a; border-color: var(--accent); }
+  input[type="text"], select {
+    width: 100%; background: #0f172a; border: 1px solid var(--border); color: var(--text);
+    padding: 11px 12px; border-radius: 10px; font-size: 1rem; margin-bottom: 12px; outline: none;
+  }
+  input:focus { border-color: var(--accent); }
+  .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .btn-primary {
+    width: 100%; background: var(--accent); color: #0f172a; border: none; padding: 14px;
+    border-radius: 12px; font-size: 1.05rem; font-weight: 800; cursor: pointer; transition: 0.15s;
+  }
+  .btn-primary:active { transform: scale(0.98); background: var(--accent-hover); }
+  .btn-sub {
+    background: transparent; border: 1px solid var(--border); color: var(--muted);
+    padding: 8px 12px; border-radius: 8px; font-size: 0.82rem; cursor: pointer; width: 100%;
+  }
+  .stats-bar { display: flex; flex-direction: column; gap: 6px; font-size: 0.88rem; }
+  .stats-item span { color: var(--accent); font-weight: bold; }
+  .badge-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+  .rule-badge {
+    display: inline-block; background: rgba(56, 189, 248, 0.15); color: #38bdf8;
+    border: 1px solid rgba(56, 189, 248, 0.35); padding: 3px 9px; border-radius: 8px;
+    font-size: 0.78rem; font-weight: 700;
+  }
+  .rule-badge.green {
+    background: rgba(52, 211, 153, 0.15); color: #34d399;
+    border-color: rgba(52, 211, 153, 0.35);
+  }
+  .combo-card { background: #0f172a; border: 1px solid var(--border); border-radius: 12px; padding: 12px; margin-top: 10px; }
+  .combo-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  .rank { font-weight: 800; color: var(--accent); font-size: 0.95rem; }
+  .score-badge { background: rgba(245, 158, 11, 0.15); color: var(--accent); padding: 2px 8px; border-radius: 6px; font-size: 0.8rem; font-weight: bold; }
+  .balls { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; margin-bottom: 8px; }
+  .ball {
+    width: 34px; height: 34px; border-radius: 50%; background: var(--ball-bg); color: #0f172a;
+    font-weight: 900; font-size: 0.95rem; display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 2px 5px rgba(0,0,0,0.4);
+  }
+  .ball.z2 { background: var(--ball-z2); color: #fff; margin-left: 4px; }
+  .ball.hit { box-shadow: 0 0 0 2.5px #38bdf8; }
+  .meta { font-size: 0.78rem; color: var(--muted); display: flex; flex-wrap: wrap; gap: 6px; line-height: 1.4; }
+  .pair-tag { color: #38bdf8; font-weight: bold; }
+  .mult-tag { color: #34d399; font-weight: bold; }
+  .editor-box { display: none; margin-top: 12px; border-top: 1px dashed var(--border); padding-top: 12px; }
+  .note { text-align: center; font-size: 0.75rem; color: var(--muted); margin-top: 16px; }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <h1>📱 台灣彩券智能選號引擎</h1>
+
+  <div class="card">
+    <label>1. 選擇彩種</label>
+    <div class="tabs">
+      <button class="tab-btn active" onclick="selectGame('1', this)">今彩539</button>
+      <button class="tab-btn" onclick="selectGame('2', this)">威力彩</button>
+      <button class="tab-btn" onclick="selectGame('3', this)">大樂透</button>
+    </div>
+
+    <div class="row-2">
+      <div>
+        <label>2. 直覺號碼 (選填)</label>
+        <input type="text" id="intuitionInput" placeholder="例: 7 19 28">
+      </div>
+      <div>
+        <label>3. 直覺模式</label>
+        <select id="modeSelect">
+          <option value="weight">加權優先 (推薦)</option>
+          <option value="lock">每組必含 (定膽)</option>
+        </select>
+      </div>
+    </div>
+
+    <button class="btn-primary" onclick="runEngine()">🎲 立即運算最佳 5 組號碼</button>
+
+    <div style="margin-top: 10px;">
+      <button class="btn-sub" onclick="toggleEditor()">⚙️ 新增/修改最新開獎紀錄</button>
+    </div>
+
+    <div class="editor-box" id="editorBox">
+      <label>最新一期的開獎號碼 (空格分隔，含二區/特別號)</label>
+      <input type="text" id="newDrawInput" placeholder="例如今彩539輸入 5 個號碼">
+      <button class="btn-sub" style="border-color: var(--accent); color: var(--accent);" onclick="addNewDraw()">＋ 加入此彩種最新一期並儲存</button>
+      <button class="btn-sub" style="margin-top: 6px; border-color: #64748b; color: #94a3b8;" onclick="resetData()">↺ 重置回 12/05 最新資料庫</button>
+    </div>
+  </div>
+
+  <div class="card" id="statsCard" style="display:none;">
+    <div class="stats-bar" id="statsContent"></div>
+  </div>
+
+  <div id="resultArea"></div>
+
+  <div class="note">彩券開獎皆為獨立隨機事件，歷史統計模型僅供選號娛樂參考。</div>
+</div>
+
+<script>
+const DEFAULT_CONFIGS = {
+  "1": {
+    name: "今彩539", next_period: "115000295", max_num: 39, pick_count: 5,
+    has_zone2: false, zone2_max: 0, mid_num: 20, sum_range: [75, 125],
+    odds_range: [2, 3], highs_range: [2, 3],
+    history: [
+      [4, 7, 22, 30, 34],
+      [15, 19, 23, 24, 39],
+      [6, 12, 29, 32, 34],
+      [12, 13, 14, 21, 36],
+      [8, 21, 28, 35, 39],
+      [4, 12, 17, 28, 34],
+      [15, 29, 31, 32, 36],
+      [12, 13, 16, 28, 35],
+      [17, 19, 30, 38, 39],
+      [20, 22, 27, 33, 39],
+      [8, 9, 26, 32, 38],
+      [1, 17, 18, 22, 39]
+    ]
+  },
+  "2": {
+    name: "威力彩", next_period: "115000098", max_num: 38, pick_count: 6,
+    has_zone2: true, zone2_max: 8, mid_num: 20, sum_range: [95, 140],
+    odds_range: [2, 3, 4], highs_range: [2, 3, 4],
+    history: [
+      [6, 20, 27, 28, 35, 36, 2],
+      [7, 9, 15, 23, 25, 35, 2],
+      [2, 3, 7, 8, 14, 28, 2],
+      [1, 12, 13, 18, 30, 33, 3],
+      [2, 14, 16, 24, 26, 29, 7],
+      [5, 10, 23, 29, 37, 38, 6]
+    ]
+  },
+  "3": {
+    name: "大樂透", next_period: "115000112", max_num: 49, pick_count: 6,
+    has_zone2: false, zone2_max: 0, mid_num: 25, sum_range: [115, 185],
+    odds_range: [2, 3, 4], highs_range: [2, 3, 4],
+    history: [
+      [7, 8, 13, 15, 25, 46, 43],
+      [3, 14, 15, 23, 43, 48, 18],
+      [1, 2, 4, 12, 16, 38, 44],
+      [13, 18, 27, 28, 35, 42, 44]
+    ]
+  }
+};
+
+const STORAGE_KEY = "tw_lotto_configs_20261205_v2";
+let configs = JSON.parse(localStorage.getItem(STORAGE_KEY)) || JSON.parse(JSON.stringify(DEFAULT_CONFIGS));
+let currentKey = "1";
+
+function selectGame(key, btn) {
+  currentKey = key;
+  document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+  btn.classList.add("active");
+  runEngine();
+}
+
+function toggleEditor() {
+  const box = document.getElementById("editorBox");
+  box.style.display = box.style.display === "block" ? "none" : "block";
+}
+
+function addNewDraw() {
+  const raw = document.getElementById("newDrawInput").value;
+  const nums = raw.replace(/[,，]/g, " ").trim().split(/\s+/).map(Number).filter(n => !isNaN(n) && n > 0);
+  const cfg = configs[currentKey];
+  if (nums.length < cfg.pick_count) {
+    alert(`號碼數量不足！${cfg.name}至少需要輸入 ${cfg.pick_count} 個號碼。`);
+    return;
+  }
+  cfg.history.push(nums);
+  cfg.next_period = String(Number(cfg.next_period) + 1);
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(configs));
+  document.getElementById("newDrawInput").value = "";
+  alert(`已成功加入 ${cfg.name} 最新開獎號碼！`);
+  runEngine();
+}
+
+function resetData() {
+  if (confirm("確定要清除自訂紀錄，恢復成 12/05 最新資料庫嗎？")) {
+    localStorage.removeItem(STORAGE_KEY);
+    configs = JSON.parse(JSON.stringify(DEFAULT_CONFIGS));
+    runEngine();
+  }
+}
+
+function createSeededRandom(seed) {
+  let s = seed % 2147483647;
+  if (s <= 0) s += 2147483646;
+  return function() {
+    s = (s * 16807) % 2147483647;
+    return (s - 1) / 2147483646;
+  };
+}
+
+function pad2(n) { return String(n).padStart(2, "0"); }
+
+// 條件1：二號合計尾數為 0
+function findZeroTailPairs(pick) {
+  const pairs = [];
+  for (let i = 0; i < pick.length; i++) {
+    for (let j = i + 1; j < pick.length; j++) {
+      if ((pick[i] + pick[j]) % 10 === 0) {
+        pairs.push(`${pad2(pick[i])}+${pad2(pick[j])}`);
+      }
+    }
+  }
+  return pairs;
+}
+
+// 條件2：3, 4, 7 的倍數分析（需同時涵蓋 3、4、7 的倍數）
+function analyzeMultiples347(pick) {
+  const m3 = pick.filter(n => n % 3 === 0);
+  const m4 = pick.filter(n => n % 4 === 0);
+  const m7 = pick.filter(n => n % 7 === 0);
+  const allMultNums = new Set([...m3, ...m4, ...m7]);
+  return {
+    valid: m3.length > 0 && m4.length > 0 && m7.length > 0,
+    m3, m4, m7,
+    uniqueCount: allMultNums.size
+  };
+}
+
+function runEngine() {
+  const cfg = configs[currentKey];
+  const maxNum = cfg.max_num;
+  const pickCount = cfg.pick_count;
+  const mainHistory = cfg.history.map(r => r.slice(0, pickCount));
+  const allNums = mainHistory.flat();
+
+  const freqCounts = {};
+  for (let i = 1; i <= maxNum; i++) freqCounts[i] = 0;
+  allNums.forEach(n => { if (freqCounts[n] !== undefined) freqCounts[n]++; });
+
+  const omissionCounts = {};
+  const totalDraws = mainHistory.length;
+  for (let num = 1; num <= maxNum; num++) {
+    let omitted = totalDraws;
+    for (let idx = 0; idx < totalDraws; idx++) {
+      if (mainHistory[totalDraws - 1 - idx].includes(num)) {
+        omitted = idx;
+        break;
+      }
+    }
+    omissionCounts[num] = omitted;
+  }
+
+  const lastDraw = [...mainHistory[mainHistory.length - 1]].sort((a, b) => a - b);
+  const adjacentSet = new Set();
+  lastDraw.forEach(n => {
+    if (n - 1 >= 1 && !lastDraw.includes(n - 1)) adjacentSet.add(n - 1);
+    if (n + 1 <= maxNum && !lastDraw.includes(n + 1)) adjacentSet.add(n + 1);
+  });
+
+  const superLast = configs["2"].history[configs["2"].history.length - 1].slice(0, 6);
+  const bigLast = configs["3"].history[configs["3"].history.length - 1].slice(0, 6);
+  const crossList = [...superLast, ...bigLast].filter(n => n >= 1 && n <= maxNum);
+  const crossSet = new Set(crossList);
+  const crossCounts = {};
+  crossList.forEach(n => crossCounts[n] = (crossCounts[n] || 0) + 1);
+
+  const pairCounts = {};
+  mainHistory.forEach(row => {
+    const s = [...row].sort((a, b) => a - b);
+    for (let i = 0; i < s.length; i++) {
+      for (let j = i + 1; j < s.length; j++) {
+        const key = `${s[i]}-${s[j]}`;
+        pairCounts[key] = (pairCounts[key] || 0) + 1;
+      }
+    }
+  });
+
+  const hotSorted = Object.entries(freqCounts).sort((a, b) => b[1] - a[1]).slice(0, 3);
+  const coldSorted = Object.entries(omissionCounts).sort((a, b) => b[1] - a[1]).slice(0, 3);
+
+  const recentRows = mainHistory.slice(-5);
+  const recentAvg = recentRows.reduce((acc, r) => acc + r.reduce((a, b) => a + b, 0), 0) / recentRows.length;
+  const theoMid = (cfg.sum_range[0] + cfg.sum_range[1]) / 2;
+  const shift = Math.max(-10, Math.min(10, Math.round(-(recentAvg - theoMid) * 0.4)));
+  const minS = cfg.sum_range[0] + shift;
+  const maxS = cfg.sum_range[1] + shift;
+
+  const lastZeroPairs = findZeroTailPairs(lastDraw);
+
+  document.getElementById("statsCard").style.display = "block";
+  document.getElementById("statsContent").innerHTML = `
+    <div class="stats-item">📅 目標期數：<span>${cfg.name} 第 ${cfg.next_period} 期</span> (均和微調 ${shift >= 0 ? "+" + shift : shift})</div>
+    <div class="stats-item">🔥 近期熱門：<span>${hotSorted.map(x => `${pad2(x[0])}(${x[1]}次)`).join(" ")}</span></div>
+    <div class="stats-item">❄️ 最冷遺漏：<span>${coldSorted.map(x => `${pad2(x[0])}(${x[1]}期)`).join(" ")}</span></div>
+    <div class="stats-item">📌 上期開出：<span>${lastDraw.map(pad2).join(" ")}</span> ${lastZeroPairs.length ? `(尾0: ${lastZeroPairs.join(", ")})` : ""}</div>
+    <div class="badge-row">
+      <span class="rule-badge">🎯 二號合計尾數 0</span>
+      <span class="rule-badge green">🔢 必含 3、4、7 的倍數</span>
+    </div>
+  `;
+
+  const rawInt = document.getElementById("intuitionInput").value;
+  const intNums = [...new Set(rawInt.replace(/[,，]/g, " ").trim().split(/\s+/).map(Number).filter(n => n >= 1 && n <= maxNum))];
+  const intSet = new Set(intNums);
+  const mode = document.getElementById("modeSelect").value;
+  const mustInclude = mode === "lock" ? intNums : [];
+
+  if (mustInclude.length > pickCount) {
+    document.getElementById("resultArea").innerHTML = `<div class="card" style="color:#f87171;">錯誤：定膽最多只能設 ${pickCount} 顆。</div>`;
+    return;
+  }
+
+  const available = [];
+  for (let i = 1; i <= maxNum; i++) if (!mustInclude.includes(i)) available.push(i);
+  const needCount = pickCount - mustInclude.length;
+
+  const seed = allNums.reduce((a, b) => a + b, 0)
+    + [...crossSet].reduce((a, b) => a + b, 0)
+    + Object.values(omissionCounts).reduce((a, b) => a + b, 0)
+    + intNums.reduce((a, b) => a + b, 0) * 17 + 347;
+  const rand = createSeededRandom(seed);
+
+  const candidates = [];
+  const seen = new Set();
+  let attempts = 0;
+
+  while (candidates.length < 600 && attempts < 300000) {
+    attempts++;
+    const pool = [...available];
+    const sampled = [];
+    for (let i = 0; i < needCount; i++) {
+      const idx = Math.floor(rand() * (pool.length - i)) + i;
+      [pool[i], pool[idx]] = [pool[idx], pool[i]];
+      sampled.push(pool[i]);
+    }
+
+    const pick = [...mustInclude, ...sampled].sort((a, b) => a - b);
+    const key = pick.join(",");
+    if (seen.has(key)) continue;
+
+    // 1. 強制條件：必須同時包含 3 的倍數、4 的倍數、7 的倍數
+    const multInfo = analyzeMultiples347(pick);
+    if (!multInfo.valid) continue;
+
+    // 2. 強制條件：必須包含至少一對「二號合計尾數為 0」
+    const zeroTailPairs = findZeroTailPairs(pick);
+    if (zeroTailPairs.length === 0) continue;
+
+    // 3. 和值區間過濾
+    const totalSum = pick.reduce((a, b) => a + b, 0);
+    if (totalSum < minS || totalSum > maxS) continue;
+
+    // 4. 奇偶比與大小比過濾
+    const oddCnt = pick.filter(n => n % 2 !== 0).length;
+    const highCnt = pick.filter(n => n >= cfg.mid_num).length;
+    if (!cfg.odds_range.includes(oddCnt) || !cfg.highs_range.includes(highCnt)) continue;
+
+    // 5. 連號限制
+    let consecPairs = 0;
+    let hasThreeConsec = false;
+    for (let i = 0; i < pickCount - 1; i++) {
+      if (pick[i + 1] - pick[i] === 1) consecPairs++;
+      if (i < pickCount - 2 && pick[i + 2] - pick[i] === 2) hasThreeConsec = true;
+    }
+    if (consecPairs > 1 || hasThreeConsec) continue;
+
+    // 6. 重號與鄰號過濾
+    const repCnt = pick.filter(n => lastDraw.includes(n)).length;
+    const adjCnt = pick.filter(n => adjacentSet.has(n)).length;
+    if (repCnt > 1 || adjCnt < 1 || adjCnt > 2) continue;
+
+    // 7. 跨彩種關聯過濾
+    const crossCnt = pick.filter(n => crossSet.has(n)).length;
+    if (crossCnt < 1 || crossCnt > 3) continue;
+
+    seen.add(key);
+
+    let score = 0;
+    pick.forEach(n => {
+      score += (freqCounts[n] || 0) * 2;
+      score += (crossCounts[n] || 0) * 2;
+      score += Math.min(omissionCounts[n] || 0, 8) * 0.5;
+      if (intSet.has(n)) score += 15.0;
+    });
+    for (let i = 0; i < pick.length; i++) {
+      for (let j = i + 1; j < pick.length; j++) {
+        score += (pairCounts[`${pick[i]}-${pick[j]}`] || 0) * 3;
+      }
+    }
+    // 符合尾0與3/4/7倍數加分
+    score += zeroTailPairs.length * 2.0;
+    score += multInfo.uniqueCount * 1.5;
+
+    const z2 = cfg.has_zone2 ? Math.floor(rand() * cfg.zone2_max) + 1 : null;
+    const avgOmit = (pick.reduce((a, n) => a + omissionCounts[n], 0) / pickCount).toFixed(1);
+
+    candidates.push({
+      pick, z2, totalSum, avgOmit, zeroTailPairs, multInfo,
+      oe: `${oddCnt}:${pickCount - oddCnt}`,
+      score: Math.round(score * 10) / 10
+    });
+  }
+
+  if (candidates.length === 0) {
+    document.getElementById("resultArea").innerHTML = `<div class="card" style="color:#f87171;">找不到同時符合「尾0配對」與「3、4、7倍數」的組合，若設了「每組必含」請改用「加權優先」。</div>`;
+    return;
+  }
+
+  candidates.sort((a, b) => b.score - a.score);
+  const top5 = candidates.slice(0, 5);
+
+  document.getElementById("resultArea").innerHTML = top5.map((c, idx) => `
+    <div class="combo-card">
+      <div class="combo-header">
+        <span class="rank">🏆 推薦 #${idx + 1}</span>
+        <span class="score-badge">綜合評分 ${c.score}</span>
+      </div>
+      <div class="balls">
+        ${c.pick.map(n => `<div class="ball ${intSet.has(n) ? 'hit' : ''}">${pad2(n)}</div>`).join("")}
+        ${c.z2 ? `<div class="ball z2">${pad2(c.z2)}</div>` : ""}
+      </div>
+      <div class="meta">
+        <span class="pair-tag">尾0: ${c.zeroTailPairs.join(", ")}</span>
+        <span>•</span>
+        <span class="mult-tag">3倍[${c.multInfo.m3.map(pad2).join(",")}] 4倍[${c.multInfo.m4.map(pad2).join(",")}] 7倍[${c.multInfo.m7.map(pad2).join(",")}]</span>
+      </div>
+      <div class="meta" style="margin-top:4px;">
+        <span>和值: ${c.totalSum}</span>
+        <span>•</span>
+        <span>奇偶: ${c.oe}</span>
+        <span>•</span>
+        <span>平均遺漏: ${c.avgOmit}期</span>
+      </div>
+    </div>
+  `).join("");
+}
+
+window.onload = runEngine;
+</script>
+</body>
+</html>
